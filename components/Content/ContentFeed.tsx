@@ -26,10 +26,15 @@ export default function ContentFeed({ refreshTrigger }: { refreshTrigger: number
         url.searchParams.append('cursor', cursor);
       }
 
+      // Handle both external and embedded wallets
+      const walletAddress = user?.wallet?.address || 
+        user?.linkedAccounts?.find(account => account.type === 'wallet')?.address || 
+        '';
+      
       const response = await fetch(url.toString(), {
         headers: {
           'Authorization': `Bearer ${accessToken}`,
-          'X-Wallet-Address': user.wallet?.address || '',
+          'X-Wallet-Address': walletAddress,
         },
       });
 

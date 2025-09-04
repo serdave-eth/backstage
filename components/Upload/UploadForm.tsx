@@ -7,13 +7,18 @@ import FileDropzone from './FileDropzone';
 import LoadingSpinner from '@/components/UI/LoadingSpinner';
 import { ALLOWED_FILE_TYPES, MAX_FILE_SIZE } from '@/types';
 import { formatFileSize } from '@/lib/utils';
-import { Upload, X } from 'lucide-react';
+import { Upload, X, Image, FileText } from 'lucide-react';
 import { useZoraLinking } from '@/lib/hooks/useZoraLinking';
+
+type UploadType = 'image' | 'text';
 
 export default function UploadForm({ onUploadSuccess }: { onUploadSuccess: () => void }) {
   const { user, getAccessToken } = usePrivy();
   const { zoraCoins, fetchZoraCoins, hasZoraLinked } = useZoraLinking();
+  const [uploadType, setUploadType] = useState<UploadType>('image');
   const [file, setFile] = useState<File | null>(null);
+  const [textContent, setTextContent] = useState<string>('');
+  const [textTitle, setTextTitle] = useState<string>('');
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [selectedCoin, setSelectedCoin] = useState<string>('');
@@ -62,8 +67,28 @@ export default function UploadForm({ onUploadSuccess }: { onUploadSuccess: () =>
     }
   };
 
+  const createTextFile = (title: string, content: string): File => {
+    const blob = new Blob([content], { type: 'text/plain' });
+    const filename = `${title || 'untitled'}.txt`;
+    return new File([blob], filename, { type: 'text/plain' });
+  };
+
   const handleUpload = async () => {
-    if (!file || !user) return;
+    let uploadFile: File | null = null;
+
+    if (uploadType === 'image') {
+      if (!file || !user) return;
+      uploadFile = file;
+    } else {
+      if (!textContent.trim() || !user) return;
+      if (!textTitle.trim()) {
+        toast.error('Please enter a title for your text content');
+        return;
+      }
+      uploadFile = createTextFile(textTitle, textContent);
+    }
+
+    if (!uploadFile) return;
 
     // Validate coin form if Zora is linked
     if (hasZoraLinked && !validateCoinForm()) {
@@ -77,7 +102,8 @@ export default function UploadForm({ onUploadSuccess }: { onUploadSuccess: () =>
       const accessToken = await getAccessToken();
       
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', uploadFile);
+      formData.append('uploadType', uploadType);
       
       // Add coin data if Zora is linked
       if (hasZoraLinked && selectedCoin && minimumAmount) {
@@ -98,8 +124,10 @@ export default function UploadForm({ onUploadSuccess }: { onUploadSuccess: () =>
         if (xhr.status === 200) {
           const response = JSON.parse(xhr.responseText);
           if (response.success) {
-            toast.success('File uploaded successfully!');
+            toast.success(`${uploadType === 'text' ? 'Text' : 'File'} uploaded successfully!`);
             setFile(null);
+            setTextContent('');
+            setTextTitle('');
             setUploadProgress(0);
             setSelectedCoin('');
             setMinimumAmount('');
@@ -118,9 +146,14 @@ export default function UploadForm({ onUploadSuccess }: { onUploadSuccess: () =>
         setUploading(false);
       });
 
+      // Handle both external and embedded wallets
+      const walletAddress = user?.wallet?.address || 
+        (user?.linkedAccounts as Array<{type: string; address?: string}>)?.find(account => account.type === 'wallet')?.address || 
+        '';
+      
       xhr.open('POST', '/api/upload');
       xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
-      xhr.setRequestHeader('X-Wallet-Address', user?.wallet?.address || '');
+      xhr.setRequestHeader('X-Wallet-Address', walletAddress);
       xhr.send(formData);
     } catch (error) {
       console.error('Upload error:', error);
@@ -129,131 +162,243 @@ export default function UploadForm({ onUploadSuccess }: { onUploadSuccess: () =>
     }
   };
 
-  return (
-    <div className="bg-white rounded-lg shadow-md p-8">
-      
-      {!file ? (
-        <FileDropzone onFileSelect={handleFileSelect} />
-      ) : (
-        <div className="space-y-4">
-          <div className="bg-gray-50 rounded-lg p-6">
-            <div className="flex items-center justify-between">
-              <div className="flex-1">
-                <p className="text-base font-semibold text-gray-900">{file.name}</p>
-                <p className="text-sm text-gray-600">{formatFileSize(file.size)}</p>
-              </div>
-              {!uploading && (
-                <button
-                  onClick={() => setFile(null)}
-                  className="text-gray-400 hover:text-gray-600"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              )}
+  const renderCoinSelection = () => (
+    <>
+      {/* Coin Selection Form */}
+      {hasZoraLinked && zoraCoins.filter(coin => coin.isOwner).length > 0 && (
+        <div className="border-t pt-6">
+          <h3 className="text-lg font-semibold mb-4">Content Access Requirements</h3>
+          <div className="space-y-4">
+            <div>
+              <label htmlFor="coin-select" className="block text-sm font-medium text-gray-700 mb-2">
+                Select Creator Coin
+              </label>
+              <select
+                id="coin-select"
+                value={selectedCoin}
+                onChange={(e) => setSelectedCoin(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                disabled={uploading}
+              >
+                <option value="">Choose a coin</option>
+                {zoraCoins.filter(coin => coin.isOwner).map((coin, index) => (
+                  <option key={`${coin.id || coin.coin?.address || 'coin'}-${index}`} value={coin.coin?.address || ''}>
+                    {coin.coin?.name || 'Unknown'} ({coin.coin?.symbol || 'N/A'}) - Balance: {coin.balanceDecimal ? coin.balanceDecimal.toLocaleString(undefined, { maximumFractionDigits: 6 }) : coin.balance}
+                  </option>
+                ))}
+              </select>
             </div>
             
-            {uploading && (
-              <div className="mt-3">
-                <div className="bg-gray-200 rounded-full h-2 overflow-hidden">
-                  <div
-                    className="bg-indigo-600 h-full transition-all duration-300"
-                    style={{ width: `${uploadProgress}%` }}
-                  />
+            <div>
+              <label htmlFor="minimum-amount" className="block text-sm font-medium text-gray-700 mb-2">
+                Minimum Coin Amount Required
+              </label>
+              <input
+                type="number"
+                id="minimum-amount"
+                value={minimumAmount}
+                onChange={(e) => setMinimumAmount(e.target.value)}
+                placeholder="e.g., 100"
+                min="0"
+                step="0.000001"
+                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                disabled={uploading}
+              />
+              <p className="text-xs text-gray-500 mt-1">
+                Users must hold at least this amount to view
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* No Zora Account Message */}
+      {!hasZoraLinked && (
+        <div className="border-t pt-6">
+          <div className="bg-blue-50 border border-blue-200 rounded-md p-4">
+            <div className="flex">
+              <div className="ml-3">
+                <h3 className="text-sm font-medium text-blue-800">
+                  Link Zora Account for Token Gating
+                </h3>
+                <div className="mt-2 text-sm text-blue-700">
+                  <p>Link your Zora account to set content access requirements based on coin ownership.</p>
+                  <p className="mt-1">This allows you to restrict content to users who hold specific amounts of your coins.</p>
                 </div>
-                <p className="text-sm font-medium text-gray-700 mt-2">{uploadProgress}% uploaded</p>
               </div>
-            )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* No Coins Message */}
+      {hasZoraLinked && zoraCoins.filter(coin => coin.isOwner).length === 0 && (
+        <div className="border-t pt-6">
+          <div className="bg-yellow-50 border border-yellow-200 rounded-md p-4">
+            <div className="flex">
+              <div className="ml-3">
+                <h3 className="text-sm font-medium text-yellow-800">
+                  No Creator Coins Found
+                </h3>
+                <div className="mt-2 text-sm text-yellow-700">
+                  <p>You need to be the creator of at least one coin to set content access requirements.</p>
+                  <p className="mt-1">Launch your own creator coin on Zora to enable content gating.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+
+  return (
+    <div className="bg-white rounded-lg shadow-md p-8">
+      {/* Tab Selection */}
+      <div className="flex space-x-1 mb-6 bg-gray-100 rounded-lg p-1">
+        <button
+          onClick={() => {
+            setUploadType('image');
+            setFile(null);
+            setTextContent('');
+            setTextTitle('');
+          }}
+          className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-md font-medium transition-all ${
+            uploadType === 'image'
+              ? 'bg-white text-black shadow-sm'
+              : 'text-gray-600 hover:text-gray-900'
+          }`}
+        >
+          <Image className="w-4 h-4" />
+          Image
+        </button>
+        <button
+          onClick={() => {
+            setUploadType('text');
+            setFile(null);
+            setTextContent('');
+            setTextTitle('');
+          }}
+          className={`flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-md font-medium transition-all ${
+            uploadType === 'text'
+              ? 'bg-white text-black shadow-sm'
+              : 'text-gray-600 hover:text-gray-900'
+          }`}
+        >
+          <FileText className="w-4 h-4" />
+          Text
+        </button>
+      </div>
+
+      {/* Content Input */}
+      {uploadType === 'image' ? (
+        !file ? (
+          <FileDropzone onFileSelect={handleFileSelect} />
+        ) : (
+          <div className="space-y-4">
+            <div className="bg-gray-50 rounded-lg p-6">
+              <div className="flex items-center justify-between">
+                <div className="flex-1">
+                  <p className="text-base font-semibold text-gray-900">{file.name}</p>
+                  <p className="text-sm text-gray-600">{formatFileSize(file.size)}</p>
+                </div>
+                {!uploading && (
+                  <button
+                    onClick={() => setFile(null)}
+                    className="text-gray-400 hover:text-gray-600"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                )}
+              </div>
+              
+              {uploading && (
+                <div className="mt-3">
+                  <div className="bg-gray-200 rounded-full h-2 overflow-hidden">
+                    <div
+                      className="bg-indigo-600 h-full transition-all duration-300"
+                      style={{ width: `${uploadProgress}%` }}
+                    />
+                  </div>
+                  <p className="text-sm font-medium text-gray-700 mt-2">{uploadProgress}% uploaded</p>
+                </div>
+              )}
+            </div>
+
+            {renderCoinSelection()}
+
+            <button
+              onClick={handleUpload}
+              disabled={uploading || (hasZoraLinked && (!selectedCoin || !minimumAmount))}
+              className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-300 text-white px-6 py-4 rounded-lg font-semibold text-base transition-colors"
+            >
+              {uploading ? (
+                <>
+                  <LoadingSpinner size="sm" />
+                  Uploading...
+                </>
+              ) : (
+                <>
+                  <Upload className="w-5 h-5" />
+                  Upload to IPFS
+                </>
+              )}
+            </button>
+          </div>
+        )
+      ) : (
+        /* Text Upload UI */
+        <div className="space-y-4">
+          <div>
+            <label htmlFor="text-title" className="block text-sm font-medium text-gray-700 mb-2">
+              Title
+            </label>
+            <input
+              type="text"
+              id="text-title"
+              value={textTitle}
+              onChange={(e) => setTextTitle(e.target.value)}
+              placeholder="Enter a title for your text content"
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              disabled={uploading}
+            />
+          </div>
+          
+          <div>
+            <label htmlFor="text-content" className="block text-sm font-medium text-gray-700 mb-2">
+              Content
+            </label>
+            <textarea
+              id="text-content"
+              value={textContent}
+              onChange={(e) => setTextContent(e.target.value)}
+              placeholder="Write your text content here..."
+              rows={10}
+              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+              disabled={uploading}
+            />
+            <p className="text-xs text-gray-500 mt-1">
+              {textContent.length} characters
+            </p>
           </div>
 
-          {/* Coin Selection Form */}
-          {hasZoraLinked && zoraCoins.filter(coin => coin.isOwner).length > 0 && (
-            <div className="border-t pt-6">
-              <h3 className="text-lg font-semibold mb-4">Content Access Requirements</h3>
-              <div className="space-y-4">
-                <div>
-                  <label htmlFor="coin-select" className="block text-sm font-medium text-gray-700 mb-2">
-                    Select Creator Coin
-                  </label>
-                  <select
-                    id="coin-select"
-                    value={selectedCoin}
-                    onChange={(e) => setSelectedCoin(e.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                    disabled={uploading}
-                  >
-                    <option value="">Choose a coin</option>
-                    {zoraCoins.filter(coin => coin.isOwner).map((coin, index) => (
-                      <option key={`${coin.id || coin.coin?.address || 'coin'}-${index}`} value={coin.coin?.address || ''}>
-                        {coin.coin?.name || 'Unknown'} ({coin.coin?.symbol || 'N/A'}) - Balance: {coin.balanceDecimal ? coin.balanceDecimal.toLocaleString(undefined, { maximumFractionDigits: 6 }) : coin.balance}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                
-                <div>
-                  <label htmlFor="minimum-amount" className="block text-sm font-medium text-gray-700 mb-2">
-                    Minimum Coin Amount Required
-                  </label>
-                  <input
-                    type="number"
-                    id="minimum-amount"
-                    value={minimumAmount}
-                    onChange={(e) => setMinimumAmount(e.target.value)}
-                    placeholder="e.g., 100"
-                    min="0"
-                    step="0.000001"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-                    disabled={uploading}
-                  />
-                  <p className="text-xs text-gray-500 mt-1">
-                    Users must hold at least this amount to view
-                  </p>
-                </div>
+          {uploading && (
+            <div className="bg-gray-50 rounded-lg p-4">
+              <div className="bg-gray-200 rounded-full h-2 overflow-hidden">
+                <div
+                  className="bg-indigo-600 h-full transition-all duration-300"
+                  style={{ width: `${uploadProgress}%` }}
+                />
               </div>
+              <p className="text-sm font-medium text-gray-700 mt-2">{uploadProgress}% uploaded</p>
             </div>
           )}
 
-          {/* No Zora Account Message */}
-          {!hasZoraLinked && (
-            <div className="border-t pt-6">
-              <div className="bg-blue-50 border border-blue-200 rounded-md p-4">
-                <div className="flex">
-                  <div className="ml-3">
-                    <h3 className="text-sm font-medium text-blue-800">
-                      Link Zora Account for Token Gating
-                    </h3>
-                    <div className="mt-2 text-sm text-blue-700">
-                      <p>Link your Zora account to set content access requirements based on coin ownership.</p>
-                      <p className="mt-1">This allows you to restrict content to users who hold specific amounts of your coins.</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* No Coins Message */}
-          {hasZoraLinked && zoraCoins.filter(coin => coin.isOwner).length === 0 && (
-            <div className="border-t pt-6">
-              <div className="bg-yellow-50 border border-yellow-200 rounded-md p-4">
-                <div className="flex">
-                  <div className="ml-3">
-                    <h3 className="text-sm font-medium text-yellow-800">
-                      No Creator Coins Found
-                    </h3>
-                    <div className="mt-2 text-sm text-yellow-700">
-                      <p>You need to be the creator of at least one coin to set content access requirements.</p>
-                      <p className="mt-1">Launch your own creator coin on Zora to enable content gating.</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
+          {renderCoinSelection()}
 
           <button
             onClick={handleUpload}
-            disabled={uploading || (hasZoraLinked && (!selectedCoin || !minimumAmount))}
+            disabled={uploading || !textTitle.trim() || !textContent.trim() || (hasZoraLinked && (!selectedCoin || !minimumAmount))}
             className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-gray-300 text-white px-6 py-4 rounded-lg font-semibold text-base transition-colors"
           >
             {uploading ? (
@@ -264,7 +409,7 @@ export default function UploadForm({ onUploadSuccess }: { onUploadSuccess: () =>
             ) : (
               <>
                 <Upload className="w-5 h-5" />
-                Upload to IPFS
+                Upload Text to IPFS
               </>
             )}
           </button>

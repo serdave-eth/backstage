@@ -61,6 +61,7 @@ export default function TopCreators() {
     };
 
     fetchCreators();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (loading) {

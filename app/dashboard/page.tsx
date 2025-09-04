@@ -5,7 +5,6 @@ import { usePrivy } from '@privy-io/react-auth';
 import ProtectedRoute from '@/components/Auth/ProtectedRoute';
 import UploadForm from '@/components/Upload/UploadForm';
 import ContentFeed from '@/components/Content/ContentFeed';
-import WalletDisplaySection from '@/components/UI/WalletDisplaySection';
 import { useZoraLinking } from '@/lib/hooks/useZoraLinking';
 import CreatorAvatar from '@/components/UI/CreatorAvatar';
 import Link from 'next/link';
@@ -21,8 +20,6 @@ export default function Dashboard() {
     coinsError,
     linkZora,
     isLinking,
-    clearZoraLink,
-    isClearing,
     unlinkZora,
     isUnlinking 
   } = useZoraLinking();

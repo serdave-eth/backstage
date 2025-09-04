@@ -1,23 +1,21 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useZoraCreators, ZoraCreatorData } from '@/lib/hooks/useZoraCreators';
 import { useZoraLinking } from '@/lib/hooks/useZoraLinking';
 import { ContentItem } from '@/types';
 import CreatorAvatar from '@/components/UI/CreatorAvatar';
-import Image from 'next/image';
-import { Lock, ArrowLeft } from 'lucide-react';
+import { Lock, ArrowLeft, FileText } from 'lucide-react';
 import { usePrivy } from '@privy-io/react-auth';
 import { createCreatorService } from '@/lib/services/creatorService';
 import { createContentService } from '@/lib/services/contentService';
 import { createBalanceUtils } from '@/lib/utils/balanceUtils';
-import ContentModal from '@/components/Content/ContentModal';
+import ContentModal, { prefetchTextContent } from '@/components/Content/ContentModal';
 
 export default function CreatorPage() {
   const params = useParams();
-  const router = useRouter();
   const [contents, setContents] = useState<ContentItem[]>([]);
   const [displayedContents, setDisplayedContents] = useState<ContentItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -35,12 +33,12 @@ export default function CreatorPage() {
   const coinAddress = params.id as string;
   const { getCreatorById } = useZoraCreators();
   const { zoraCoins, zoraWallet, fetchZoraCoins } = useZoraLinking();
-  const { login, ready, user } = usePrivy();
+  const { ready, user } = usePrivy();
   const userBalance = creator?.userBalanceDecimal || 0;
   
   
   // Initialize services
-  const creatorService = useMemo(() => createCreatorService(getCreatorById), []);
+  const creatorService = useMemo(() => createCreatorService(getCreatorById), [getCreatorById]);
   const contentService = useMemo(() => createContentService(), []);
   const balanceUtils = useMemo(() => createBalanceUtils(), []);
   
@@ -141,13 +139,37 @@ export default function CreatorPage() {
       
       setNextCursor(response.nextCursor || null);
       setHasMore(response.hasMore);
+
+      // Prefetch text content for unlocked items
+      if (userBalance > 0) {
+        newContents.forEach(content => {
+          const isTextFile = content.fileType === 'text/plain' || content.filename?.endsWith('.txt');
+          const requiredBalance = contentService.getRequiredBalance(content);
+          const isUnlocked = userBalance >= requiredBalance;
+          
+          if (isTextFile && isUnlocked) {
+            // Prefetch in background for faster loading
+            fetch(`/api/decrypt-text/${content.ipfsCid}`)
+              .then(response => response.ok ? response.text() : null)
+              .then(text => {
+                if (text && typeof window !== 'undefined') {
+                  // Cache in the modal's cache
+                  const textContentCache = new Map<string, string>();
+                  textContentCache.set(content.ipfsCid, text);
+                }
+              })
+              .catch(() => {}); // Ignore prefetch errors
+          }
+        });
+      }
+      
     } catch (error) {
       console.error('Failed to fetch content:', error);
     } finally {
       setLoading(false);
       setIsLoadingContent(false);
     }
-  }, [coinAddress, contentService]);
+  }, [coinAddress, contentService, userBalance]);
 
   // Fetch content when component mounts - only depend on coinAddress
   useEffect(() => {
@@ -312,22 +334,42 @@ export default function CreatorPage() {
                   const requiredBalance = contentService.getRequiredBalance(content);
                   const isUnlocked = contentService.checkContentAccess(content, userBalance);
                   
+                  const isTextFile = content.fileType === 'text/plain' || content.filename?.endsWith('.txt');
+                  
                   return (
-                    <div key={content.id} className="group bg-white rounded-2xl overflow-hidden border border-gray-200 hover:shadow-lg transition-all duration-300">
+                    <div 
+                      key={content.id} 
+                      className="group bg-white rounded-2xl overflow-hidden border border-gray-200 hover:shadow-lg transition-all duration-300"
+                      onMouseEnter={() => {
+                        // Prefetch text content on hover for faster loading
+                        if (isUnlocked && isTextFile) {
+                          prefetchTextContent(content);
+                        }
+                      }}>
                       {/* Content Preview */}
                       <div className="relative aspect-video overflow-hidden bg-gray-100">
-                        <img
-                          src={contentService.buildContentImageUrl(content.ipfsCid)}
-                          alt={content.filename}
-                          className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-110 ${
+                        {isTextFile ? (
+                          // Text file preview
+                          <div className={`w-full h-full flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100 ${
                             !isUnlocked ? 'blur-xl' : ''
-                          }`}
-                          onError={(e) => {
-                            const target = e.target as HTMLImageElement;
-                            target.onerror = null; // Prevent infinite loop
-                            target.style.display = 'none';
-                          }}
-                        />
+                          }`}>
+                            <FileText className="w-16 h-16 text-gray-400" />
+                          </div>
+                        ) : (
+                          // Image preview
+                          <img
+                            src={contentService.buildContentImageUrl(content.ipfsCid)}
+                            alt={content.filename}
+                            className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-110 ${
+                              !isUnlocked ? 'blur-xl' : ''
+                            }`}
+                            onError={(e) => {
+                              const target = e.target as HTMLImageElement;
+                              target.onerror = null; // Prevent infinite loop
+                              target.style.display = 'none';
+                            }}
+                          />
+                        )}
                         {/* Overlay */}
                         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
                         
@@ -369,7 +411,7 @@ export default function CreatorPage() {
                           {(content.filename || 'Untitled').replace(/\.[^/.]+$/, "").toUpperCase()}
                         </h3>
                         <p className="text-black/70 text-sm mb-3">
-                          {content.fileType?.toLowerCase().startsWith('image/') ? 'IMAGE' : content.fileType?.toUpperCase() || 'FILE'} • {formatRelativeTime(new Date(content.createdAt))}
+                          {isTextFile ? 'TEXT' : content.fileType?.toLowerCase().startsWith('image/') ? 'IMAGE' : content.fileType?.toUpperCase() || 'FILE'} • {formatRelativeTime(new Date(content.createdAt))}
                         </p>
 
 

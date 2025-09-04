@@ -2,10 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Lock, Unlock, Users, TrendingUp, Coins } from 'lucide-react';
+import { Users, TrendingUp, Coins } from 'lucide-react';
 import Image from 'next/image';
 import { getCoin } from '@zoralabs/coins-sdk';
-import { usePrivy } from '@privy-io/react-auth';
 import { useZoraLinking } from '@/lib/hooks/useZoraLinking';
 
 interface Creator {
@@ -26,8 +25,7 @@ export default function ExplorePage() {
   const router = useRouter();
   const [creators, setCreators] = useState<Creator[]>([]);
   const [loading, setLoading] = useState(true);
-  const { user, authenticated } = usePrivy();
-  const { zoraCoins, hasZoraLinked, zoraWallet } = useZoraLinking();
+  const { zoraCoins } = useZoraLinking();
 
   // Specific Zora coin addresses to fetch
   const targetAddresses = [
@@ -104,6 +102,7 @@ export default function ExplorePage() {
 
   useEffect(() => {
     fetchCreatorData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [zoraCoins]); // Re-fetch when user's coin balances change
 
   const CreatorCard = ({ creator }: { creator: Creator }) => (

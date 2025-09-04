@@ -3,7 +3,7 @@ export interface ContentItem {
   userWalletAddress: string;
   filename: string;
   fileType: string;
-  fileSize: bigint;
+  fileSize: string | bigint; // API returns as string, but can be bigint
   ipfsCid: string;
   coinContractAddress?: string | null;
   minimumTokenAmount?: string | null;

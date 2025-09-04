@@ -1,14 +1,11 @@
 'use client';
 
-import { usePrivy } from '@privy-io/react-auth';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, Suspense } from 'react';
+import { useRouter } from 'next/navigation';
+import { Suspense } from 'react';
 import TopCreators from '@/components/TopCreators';
 
 function HomeContent() {
-  const { authenticated } = usePrivy();
   const router = useRouter();
-  const searchParams = useSearchParams();
 
   // Removed automatic redirect - let authenticated users stay on landing page
 

@@ -15,7 +15,6 @@ export interface ContentServiceInterface {
 }
 
 export class ContentService implements ContentServiceInterface {
-  private readonly ipfsGateway = 'https://gateway.pinata.cloud/ipfs/';
   private readonly defaultLimit = 20;
 
   async fetchCreatorContent(params: ContentFetchParams): Promise<ContentResponse> {

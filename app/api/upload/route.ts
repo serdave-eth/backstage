@@ -23,6 +23,7 @@ export async function POST(request: NextRequest) {
 
     const formData = await request.formData();
     const file = formData.get('file') as File;
+    const uploadType = formData.get('uploadType') as string;
     const coinContractAddress = formData.get('coinContractAddress') as string;
     const minimumTokenAmount = formData.get('minimumTokenAmount') as string;
 
@@ -33,13 +34,24 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validate file type - only PNG allowed
-    const allowedTypes = Object.values(ALLOWED_FILE_TYPES).flat();
-    if (!allowedTypes.includes(file.type)) {
-      return NextResponse.json(
-        { success: false, error: 'Invalid file type. Only PNG images are allowed.' },
-        { status: 400 }
-      );
+    // Validate file type based on upload type
+    if (uploadType === 'text') {
+      // Text files are created client-side and should be text/plain
+      if (file.type !== 'text/plain') {
+        return NextResponse.json(
+          { success: false, error: 'Invalid file type for text upload.' },
+          { status: 400 }
+        );
+      }
+    } else {
+      // Image validation - only PNG allowed
+      const allowedTypes = Object.values(ALLOWED_FILE_TYPES).flat();
+      if (!allowedTypes.includes(file.type)) {
+        return NextResponse.json(
+          { success: false, error: 'Invalid file type. Only PNG images are allowed.' },
+          { status: 400 }
+        );
+      }
     }
 
     // Validate file size

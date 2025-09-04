@@ -9,8 +9,15 @@ export function truncateAddress(address: string, chars = 4): string {
   return `${address.slice(0, chars + 2)}...${address.slice(-chars)}`;
 }
 
-export function formatFileSize(bytes: number | bigint): string {
-  const size = typeof bytes === 'bigint' ? Number(bytes) : bytes;
+export function formatFileSize(bytes: number | bigint | string): string {
+  let size: number;
+  if (typeof bytes === 'string') {
+    size = Number(bytes);
+  } else if (typeof bytes === 'bigint') {
+    size = Number(bytes);
+  } else {
+    size = bytes;
+  }
   const units = ['B', 'KB', 'MB', 'GB'];
   let unitIndex = 0;
   let fileSize = size;
