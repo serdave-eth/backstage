@@ -17,7 +17,7 @@ interface CreatorContentCardProps {
 const CreatorContentCard: React.FC<CreatorContentCardProps> = ({ 
   content, 
   isUnlocked, 
-  userBalance, 
+ 
   coinAddress 
 }) => {
   const [zoraCoinInfo, setZoraCoinInfo] = useState<ZoraCoinInfo | null>(null);

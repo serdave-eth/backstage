@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useRef } from 'react';
 import { X } from 'lucide-react';
+import Image from 'next/image';
 import { ContentItem } from '@/types';
 
 interface ContentModalProps {
@@ -150,9 +151,11 @@ export default function ContentModal({
             </div>
           ) : (
             // Image Content Display
-            <img
+            <Image
               src={contentService.buildContentImageUrl(content.ipfsCid)}
               alt={content.filename}
+              width={800}
+              height={600}
               className="max-w-[90vw] max-h-[calc(90vh-80px)] w-auto h-auto object-contain"
               onError={(e) => {
                 const target = e.target as HTMLImageElement;

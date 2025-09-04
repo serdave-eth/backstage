@@ -160,7 +160,7 @@ export const useZoraLinking = (): UseZoraLinkingReturn => {
     };
 
     fetchStoredZoraWallet();
-  }, [authenticated, getAccessToken, user]);
+  }, [authenticated, getAccessToken]);
 
   const zoraWalletAddress = getZoraWalletAddress();
   
@@ -488,7 +488,7 @@ export const useZoraLinking = (): UseZoraLinkingReturn => {
     } finally {
       setIsLoadingCoins(false);
     }
-  }, [zoraWallet, checkCoinBalance, storedZoraWallet]);
+  }, [zoraWallet, checkCoinBalance]);
 
   return {
     linkZora,

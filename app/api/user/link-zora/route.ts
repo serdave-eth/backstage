@@ -26,7 +26,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let userId: string;
     
     // Verify token and get user ID
     if (privyAppSecret) {
@@ -40,7 +39,6 @@ export async function POST(request: NextRequest) {
             { status: 401 }
           );
         }
-        userId = claims.userId;
       } catch (error) {
         console.error('Token verification failed:', error);
         return NextResponse.json(
@@ -58,8 +56,7 @@ export async function POST(request: NextRequest) {
             { status: 401 }
           );
         }
-        userId = payload.sub;
-      } catch (error) {
+      } catch {
         return NextResponse.json(
           { success: false, error: 'Invalid token format' },
           { status: 401 }

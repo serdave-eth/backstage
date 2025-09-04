@@ -7,6 +7,7 @@ import { useState, useRef, useEffect } from 'react';
 import { toast } from 'sonner';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 
 export default function Header() {
   const { user, logout, authenticated, ready, login, linkFarcaster } = usePrivy();
@@ -100,9 +101,11 @@ export default function Header() {
                       <>
                         {/* Farcaster Profile Picture */}
                         {farcasterProfile.pfp ? (
-                          <img 
+                          <Image 
                             src={farcasterProfile.pfp} 
                             alt={farcasterProfile.username || 'Farcaster user'}
+                            width={24}
+                            height={24}
                             className="w-6 h-6 rounded-full object-cover"
                           />
                         ) : (

@@ -22,9 +22,6 @@ const CreatorAvatar: React.FC<CreatorAvatarProps> = ({
     setImageError(true);
   };
 
-  // Show fallback only if no src or image failed to load
-  const showFallback = !src || imageError;
-
   return (
     <div className="relative rounded-full overflow-hidden" style={{ width: size, height: size }}>
       {src && !imageError ? (

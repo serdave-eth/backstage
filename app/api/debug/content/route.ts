@@ -1,7 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/database';
 
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
     // Bypass RLS to see all content in database
     await prisma.$executeRaw`SET row_security = off`;

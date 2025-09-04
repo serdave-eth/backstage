@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
         const payload = JSON.parse(Buffer.from(token.split('.')[1], 'base64').toString());
         privyDid = payload.sub;
       }
-    } catch (error) {
+    } catch {
       // Silently continue if we can't extract the Privy DID
     }
 
@@ -76,8 +76,8 @@ export async function GET(request: NextRequest) {
       nextCursor,
       hasMore,
     });
-  } catch (error) {
-    console.error('Fetch content error:', error);
+  } catch {
+    console.error('Fetch content error');
     return NextResponse.json(
       { success: false, error: 'Failed to fetch content' },
       { status: 500 }

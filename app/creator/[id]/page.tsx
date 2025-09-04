@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useZoraCreators, ZoraCreatorData } from '@/lib/hooks/useZoraCreators';
 import { useZoraLinking } from '@/lib/hooks/useZoraLinking';
 import { ContentItem } from '@/types';
@@ -357,10 +358,11 @@ export default function CreatorPage() {
                           </div>
                         ) : (
                           // Image preview
-                          <img
+                          <Image
                             src={contentService.buildContentImageUrl(content.ipfsCid)}
                             alt={content.filename}
-                            className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-110 ${
+                            fill
+                            className={`object-cover transition-transform duration-300 group-hover:scale-110 ${
                               !isUnlocked ? 'blur-xl' : ''
                             }`}
                             onError={(e) => {

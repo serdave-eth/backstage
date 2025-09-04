@@ -1,4 +1,3 @@
-import { ZoraCreatorData } from '@/lib/hooks/useZoraCreators';
 
 interface ZoraCoin {
   coin?: {
@@ -64,7 +63,7 @@ export class BalanceUtils implements BalanceUtilsInterface {
     return userBalance >= requiredBalance;
   }
 
-  debugBalanceCalculation(creator: ZoraCreatorData, userBalance: number): void {
+  debugBalanceCalculation(): void {
   }
 
   getUserWalletAddress(user: { wallet?: { address?: string }; linkedAccounts?: Array<{ type: string; address?: string }> } | null): string | undefined {
